@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <style>
+        * { box-sizing: border-box; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        #header {
+            background: linear-gradient(135deg, #6b0f1a 0%, #b91c1c 60%, #dc2626 100%);
+            color: #fff;
+            padding: 10px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+            z-index: 1000;
+            flex-shrink: 0;
+        }
+        #header .header-left { display: flex; align-items: center; gap: 12px; }
+        #header .header-icon {
+            font-size: 28px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 50%;
+            width: 44px; height: 44px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        #header h1 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            line-height: 1.2;
+        }
+        #header .subtitle {
+            font-size: 11px;
+            opacity: 0.85;
+            margin-top: 2px;
+            font-weight: 400;
+        }
+        #header .header-right {
+            font-size: 11px;
+            opacity: 0.8;
+            text-align: right;
+            line-height: 1.5;
+        }
+        #map {
+            width: 100%;
+            flex: 1;
+            position: relative;
+        }
+
+        /* ── Legend base ── */
+        .map-legend {
+            background: rgba(255,255,255,0.96);
+            border-radius: 8px;
+            padding: 10px 13px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.22);
+            font-size: 11.5px;
+            line-height: 1.5;
+            color: #222;
+            min-width: 175px;
+        }
+        .map-legend h4 {
+            margin: 0 0 7px 0;
+            font-size: 12px;
+            font-weight: 700;
+            color: #6b0f1a;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .legend-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .legend-swatch {
+            width: 20px; height: 14px;
+            border-radius: 3px;
+            border: 1px solid rgba(35,35,35,0.4);
+            flex-shrink: 0;
+        }
+        .legend-circle-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+        .legend-circle {
+            border-radius: 50%;
+            background: rgba(219,30,42,1.0);
+            border: 2px solid rgba(128,17,25,1.0);
+            display: block;
+        }
+        .legend-section-gap { margin-top: 10px; }
+        </style>
+        <title>AI Deep &amp; Cheap Fakes – Africa</title>
+    </head>
+    <body>
+    <div id="header">
+        <div class="header-left">
+            <div class="header-icon">🛡️</div>
+            <div>
+                <h1>AI Deep &amp; Cheap Fakes in Africa</h1>
+                <div class="subtitle">Spatial distribution of reported synthetic media incidents across African countries</div>
+            </div>
+        </div>
+        <div class="header-right">
+            Sources: Twitter · TikTok · YouTube · Instagram<br>
+            Data: CheckFirst (CF) Incident Reports
+        </div>
+    </div>
+    <div id="map">
+    </div>
+
+    <!-- ── LEGEND: Choropleth (bottom-left) ── -->
+    <div id="legend-choropleth" class="map-legend" style="position:absolute;bottom:30px;left:10px;z-index:1000;">
+        <h4>📊 Total Cases by Country</h4>
+        <div class="legend-row"><span class="legend-swatch" style="background:rgba(255,245,240,1.0);"></span><span>0 – 17</span></div>
+        <div class="legend-row"><span class="legend-swatch" style="background:rgba(252,190,165,1.0);"></span><span>17 – 69</span></div>
+        <div class="legend-row"><span class="legend-swatch" style="background:rgba(251,106,74,1.0);"></span><span>69 – 222</span></div>
+        <div class="legend-row"><span class="legend-swatch" style="background:rgba(211,32,32,1.0);"></span><span>222 – 310</span></div>
+        <div class="legend-row"><span class="legend-swatch" style="background:rgba(103,0,13,1.0);"></span><span>310 – 610</span></div>
+    </div>
+
+    <!-- ── LEGEND: Proportional circles + Fake Type (bottom-right) ── -->
+    <div id="legend-circles" class="map-legend" style="position:absolute;bottom:30px;right:10px;z-index:1000;">
+        <h4>🔴 Report Count (Points)</h4>
+        <div class="legend-row"><span class="legend-circle-wrap"><span class="legend-circle" style="width:4.8px;height:4.8px;"></span></span><span>0 – 7 reports</span></div>
+        <div class="legend-row"><span class="legend-circle-wrap"><span class="legend-circle" style="width:10px;height:10px;"></span></span><span>7 – 17 reports</span></div>
+        <div class="legend-row"><span class="legend-circle-wrap"><span class="legend-circle" style="width:15.2px;height:15.2px;"></span></span><span>17 – 34 reports</span></div>
+        <div class="legend-row"><span class="legend-circle-wrap" style="width:24px;height:24px;"><span class="legend-circle" style="width:20.4px;height:20.4px;"></span></span><span>34 – 61 reports</span></div>
+        <div class="legend-row"><span class="legend-circle-wrap" style="width:28px;height:28px;"><span class="legend-circle" style="width:25.6px;height:25.6px;"></span></span><span>61 – 89 reports</span></div>
+
+        <div style="border-top:1px solid #eee;padding-top:7px;margin-top:8px;">
+            <div style="font-weight:700;color:#6b0f1a;font-size:11px;text-transform:uppercase;margin-bottom:5px;">Fake Type</div>
+            <div class="legend-row"><span class="legend-swatch" style="background:#dc2626;border-color:#6b0f1a;"></span><span>Deep Fake</span></div>
+            <div class="legend-row"><span class="legend-swatch" style="background:#dc2626;border-color:#6b0f1a;opacity:0.5;"></span><span>Cheap Fake</span></div>
+        </div>
+
+        <div style="border-top:1px solid #eee;padding-top:7px;margin-top:8px;">
+            <div style="font-weight:700;color:#6b0f1a;font-size:11px;text-transform:uppercase;margin-bottom:5px;">Media Type</div>
+            <div class="legend-row"><span style="font-size:13px;">🖼️</span><span>Image</span></div>
+            <div class="legend-row"><span style="font-size:13px;">🎬</span><span>Video</span></div>
+        </div>
+    </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="data/cfcases_1.js"></script>
+        <script src="data/Fakesshp_2.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-38.72151409815461,-30.141225919435144],[38.876703142374616,95.51325362781036]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_OSMStandard_0');
+        map.getPane('pane_OSMStandard_0').style.zIndex = 400;
+        var layer_OSMStandard_0 = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            pane: 'pane_OSMStandard_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors, CC-BY-SA</a>',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 19
+        });
+        layer_OSMStandard_0;
+        map.addLayer(layer_OSMStandard_0);
+        function pop_cfcases_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">NAME</th>\
+                        <td class="visible-with-data" id="NAME">' + (feature.properties['NAME'] !== null ? autolinker.link(String(feature.properties['NAME']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Counts_sum</th>\
+                        <td class="visible-with-data" id="Counts_sum">' + (feature.properties['Counts_sum'] !== null ? autolinker.link(String(feature.properties['Counts_sum']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_cfcases_1_0(feature) {
+            if (feature.properties['Counts_sum'] >= 0.000000 && feature.properties['Counts_sum'] <= 17.000000 ) {
+                return {
+                pane: 'pane_cfcases_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,245,240,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['Counts_sum'] >= 17.000000 && feature.properties['Counts_sum'] <= 69.000000 ) {
+                return {
+                pane: 'pane_cfcases_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(252,190,165,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['Counts_sum'] >= 69.000000 && feature.properties['Counts_sum'] <= 222.000000 ) {
+                return {
+                pane: 'pane_cfcases_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,112,80,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['Counts_sum'] >= 222.000000 && feature.properties['Counts_sum'] <= 310.000000 ) {
+                return {
+                pane: 'pane_cfcases_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(211,32,32,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['Counts_sum'] >= 310.000000 && feature.properties['Counts_sum'] <= 610.000000 ) {
+                return {
+                pane: 'pane_cfcases_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(103,0,13,1.0)',
+                interactive: true,
+            }
+            }
+        }
+        map.createPane('pane_cfcases_1');
+        map.getPane('pane_cfcases_1').style.zIndex = 401;
+        map.getPane('pane_cfcases_1').style['mix-blend-mode'] = 'normal';
+        var layer_cfcases_1 = new L.geoJson(json_cfcases_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_cfcases_1',
+            layerName: 'layer_cfcases_1',
+            pane: 'pane_cfcases_1',
+            onEachFeature: pop_cfcases_1,
+            style: style_cfcases_1_0,
+        });
+        bounds_group.addLayer(layer_cfcases_1);
+        map.addLayer(layer_cfcases_1);
+        function pop_Fakesshp_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Country</th>\
+                        <td>' + (feature.properties['Country'] !== null ? autolinker.link(String(feature.properties['Country']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Media Type</th>\
+                        <td class="visible-with-data" id="Media Type">' + (feature.properties['Media Type'] !== null ? autolinker.link(String(feature.properties['Media Type']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Fake Type</th>\
+                        <td class="visible-with-data" id="Fake Type">' + (feature.properties['Fake Type'] !== null ? autolinker.link(String(feature.properties['Fake Type']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Report ID</th>\
+                        <td class="visible-with-data" id="Report ID">' + (feature.properties['Report ID'] !== null ? autolinker.link(String(feature.properties['Report ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Social Med</th>\
+                        <td class="visible-with-data" id="Social Med">' + (feature.properties['Social Med'] !== null ? autolinker.link(String(feature.properties['Social Med']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Counts</th>\
+                        <td class="visible-with-data" id="Counts">' + (feature.properties['Counts'] !== null ? autolinker.link(String(feature.properties['Counts']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Fakesshp_2_0(feature) {
+            if (feature.properties['Counts'] >= 0.000000 && feature.properties['Counts'] <= 7.000000 ) {
+                return {
+                pane: 'pane_Fakesshp_2',
+                radius: 1.2,
+                opacity: 1,
+                color: 'rgba(128,17,25,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,30,42,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['Counts'] >= 7.000000 && feature.properties['Counts'] <= 17.000000 ) {
+                return {
+                pane: 'pane_Fakesshp_2',
+                radius: 2.4999999999999987,
+                opacity: 1,
+                color: 'rgba(128,17,25,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,30,42,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['Counts'] >= 17.000000 && feature.properties['Counts'] <= 34.000000 ) {
+                return {
+                pane: 'pane_Fakesshp_2',
+                radius: 3.799999999999997,
+                opacity: 1,
+                color: 'rgba(128,17,25,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,30,42,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['Counts'] >= 34.000000 && feature.properties['Counts'] <= 61.000000 ) {
+                return {
+                pane: 'pane_Fakesshp_2',
+                radius: 5.099999999999996,
+                opacity: 1,
+                color: 'rgba(128,17,25,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,30,42,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['Counts'] >= 61.000000 && feature.properties['Counts'] <= 89.000000 ) {
+                return {
+                pane: 'pane_Fakesshp_2',
+                radius: 6.399999999999995,
+                opacity: 1,
+                color: 'rgba(128,17,25,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,30,42,1.0)',
+                interactive: true,
+            }
+            }
+        }
+        map.createPane('pane_Fakesshp_2');
+        map.getPane('pane_Fakesshp_2').style.zIndex = 402;
+        map.getPane('pane_Fakesshp_2').style['mix-blend-mode'] = 'normal';
+        var layer_Fakesshp_2 = new L.geoJson(json_Fakesshp_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Fakesshp_2',
+            layerName: 'layer_Fakesshp_2',
+            pane: 'pane_Fakesshp_2',
+            onEachFeature: pop_Fakesshp_2,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_Fakesshp_2_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Fakesshp_2);
+        map.addLayer(layer_Fakesshp_2);
+        setBounds();
+        </script>        
+    </body>
+</html>
